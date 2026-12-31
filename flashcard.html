@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flashcard คลังคำศัพท์ของฉัน</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Thai & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Thai"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <script>
+        // Apply saved theme immediately to prevent flash
+        (function() {
+            const saved = localStorage.getItem('my_flashcard_theme_v1');
+            if (saved === 'dark') {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+
+    <style>
+        /* 3D Flip Card Animation */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+
+        /* Toast Animation */
+        @keyframes toastSlideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-anim {
+            animation: toastSlideIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-200">
+
+    <!-- ======================== HEADER ======================== -->
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm transition-colors duration-200">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & Total Count -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('study')">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i class="ph-bold ph-cards text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">Flashcard คลังคำศัพท์ของฉัน</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        คลังคำศัพท์ทั้งหมด <span id="header-total-count" class="font-bold text-brand-600 dark:text-indigo-400">0</span> คำ
+                    </p>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs & Controls -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <nav class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <button id="tab-study-btn" onclick="switchTab('study')"
+                        class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-brand-600 dark:text-indigo-400 shadow-sm">
+                        <i class="ph-bold ph-student text-base"></i>
+                        <span>ทบทวน Flashcard</span>
+                    </button>
+                    <button id="tab-manage-btn" onclick="switchTab('manage')"
+                        class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                        <i class="ph-bold ph-books text-base"></i>
+                        <span>จัดการคลังคำศัพท์</span>
+                    </button>
+                </nav>
+
+                <!-- Dark Mode Toggle Button -->
+                <button onclick="toggleTheme()" id="theme-toggle-btn" title="สลับโหมดมืด / สว่าง"
+                    class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-400 flex items-center justify-center transition-colors shadow-sm">
+                    <i id="theme-icon" class="ph-bold ph-moon text-lg"></i>
+                </button>
+
+                <!-- AI API Key Settings Button -->
+                <button onclick="openApiModal()"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors shadow-sm">
+                    <span id="api-status-dot" class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    <i class="ph-bold ph-sparkle text-brand-600 dark:text-indigo-400 text-base"></i>
+                    <span class="hidden sm:inline">ตั้งค่า AI (API Key)</span>
+                    <span class="sm:hidden">AI Key</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ======================== MAIN CONTENT ======================== -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- =============================================================== -->
+        <!-- SECTION 1: STUDY MODE (ทบทวน Flashcard)                          -->
+        <!-- =============================================================== -->
+        <section id="section-study" class="block space-y-6">
+
+            <!-- Study Filter Bar (All vs Hard/Forgotten) -->
+            <div class="w-full max-w-xl mx-auto flex items-center justify-center gap-2 bg-slate-200/70 dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <button id="filter-all-btn" onclick="setStudyFilter('all')"
+                    class="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">
+                    <i class="ph-bold ph-cards text-base"></i>
+                    <span>ทั้งหมด</span>
+                    <span id="count-all-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold">0</span>
+                </button>
+                <button id="filter-hard-btn" onclick="setStudyFilter('hard')"
+                    class="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                    <i class="ph-bold ph-warning-circle text-base text-amber-500"></i>
+                    <span>จำไม่ได้</span>
+                    <span id="count-hard-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-bold">0</span>
+                </button>
+            </div>
+
+            <div id="study-stage" class="flex flex-col items-center">
+                
+                <!-- Card Counter & Type Info -->
+                <div class="w-full max-w-xl flex items-center justify-between mb-3 px-1">
+                    <div class="flex items-center gap-2">
+                        <span id="card-counter" class="text-sm font-semibold text-slate-500 dark:text-slate-400">1 / 3</span>
+                        <span id="card-hard-indicator" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
+                            <i class="ph-fill ph-warning-circle"></i> จำไม่ได้
+                        </span>
+                    </div>
+                    <span id="card-top-type" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-indigo-950 text-brand-700 dark:text-indigo-300 border border-brand-100 dark:border-indigo-800 uppercase tracking-wide">adj</span>
+                </div>
+
+                <!-- 3D Flashcard -->
+                <div class="w-full max-w-xl h-80 sm:h-96 perspective-1000 cursor-pointer select-none" onclick="flipCard()">
+                    <div id="flashcard-inner" class="relative w-full h-full transform-style-3d">
+                        
+                        <!-- FRONT SIDE -->
+                        <div class="absolute inset-0 backface-hidden bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-lg hover:border-brand-300 dark:hover:border-indigo-500 transition-colors flex flex-col justify-between p-6 sm:p-8">
+                            <div class="flex items-center justify-between">
+                                <span id="card-front-type" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold uppercase tracking-wider">adj</span>
+                                <!-- Pronunciation Button -->
+                                <button onclick="speakCurrentWord(event)" title="ออกเสียงภาษาอังกฤษ (en-US)"
+                                    class="w-11 h-11 rounded-full bg-brand-50 dark:bg-indigo-950 hover:bg-brand-100 dark:hover:bg-indigo-900 text-brand-600 dark:text-indigo-300 flex items-center justify-center transition-transform active:scale-95">
+                                    <i class="ph-bold ph-speaker-high text-xl"></i>
+                                </button>
+                            </div>
+
+                            <div class="text-center my-auto px-2">
+                                <h2 id="card-word" class="text-3xl sm:text-5xl font-bold text-slate-900 dark:text-white tracking-tight break-words">ubiquitous</h2>
+                                <p class="text-xs sm:text-sm text-slate-400 dark:text-slate-500 mt-5 font-medium flex items-center justify-center gap-1.5">
+                                    <i class="ph ph-hand-tap text-base"></i> กดที่การ์ด หรือ Spacebar เพื่อพลิกดูคำแปล
+                                </p>
+                            </div>
+
+                            <div class="text-center">
+                                <span class="text-[11px] font-semibold text-slate-300 dark:text-slate-600 uppercase tracking-widest">ด้านหน้า • คำศัพท์</span>
+                            </div>
+                        </div>
+
+                        <!-- BACK SIDE -->
+                        <div class="absolute inset-0 backface-hidden rotate-y-180 bg-gradient-to-br from-indigo-50/80 via-white to-white dark:from-indigo-950/60 dark:via-slate-900 dark:to-slate-900 rounded-3xl border-2 border-brand-200 dark:border-indigo-700 shadow-lg flex flex-col justify-between p-6 sm:p-8">
+                            <div class="flex items-center justify-between">
+                                <span class="px-3 py-1 rounded-full bg-brand-50 dark:bg-indigo-950 text-brand-700 dark:text-indigo-300 border border-brand-100 dark:border-indigo-800 text-xs font-bold">ความหมาย</span>
+                                <button onclick="speakCurrentWord(event)" title="ออกเสียงภาษาอังกฤษ"
+                                    class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors">
+                                    <i class="ph-bold ph-speaker-high text-lg"></i>
+                                </button>
+                            </div>
+
+                            <div class="text-center my-auto space-y-4 overflow-y-auto max-h-56 px-2">
+                                <h3 id="card-meaning" class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white leading-snug">ที่มีอยู่ทุกหนทุกแห่ง, แพร่หลาย</h3>
+                                <div id="card-example-box" class="bg-white/95 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 text-left shadow-sm">
+                                    <span class="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider block mb-1">ประโยคตัวอย่าง</span>
+                                    <p id="card-example" class="text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed"></p>
+                                </div>
+                            </div>
+
+                            <div class="text-center">
+                                <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">ด้านหลัง • คำแปล</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Remember / Don't Remember Action Buttons -->
+                <div id="action-buttons-container" class="w-full max-w-xl mt-5 grid grid-cols-1 gap-3">
+                    <button onclick="markCurrentCard(true)"
+                        class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-bold text-sm transition-all active:scale-95 shadow-sm">
+                        <i class="ph-bold ph-x-circle text-xl"></i>
+                        <span>จำไม่ได้</span>
+                    </button>
+                    <button id="btn-mark-remembered" onclick="markCurrentCard(false)"
+                        class="hidden flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-sm transition-all active:scale-95 shadow-sm">
+                        <i class="ph-bold ph-check-circle text-xl"></i>
+                        <span>จำได้</span>
+                    </button>
+                </div>
+
+                <!-- Navigation Buttons -->
+                <div class="w-full max-w-xl mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <button onclick="prevCard()"
+                        class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm transition-colors shadow-sm">
+                        <i class="ph-bold ph-caret-left"></i> ก่อนหน้า
+                    </button>
+
+                    <button onclick="shuffleDeck()"
+                        class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-50 dark:bg-indigo-950 hover:bg-brand-100 dark:hover:bg-indigo-900 border border-brand-200 dark:border-indigo-800 text-brand-700 dark:text-indigo-300 font-semibold text-sm transition-colors">
+                        <i class="ph-bold ph-shuffle text-base"></i> สุ่มการ์ด
+                    </button>
+
+                    <button onclick="nextCard()"
+                        class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition-colors shadow-sm">
+                        ถัดไป <i class="ph-bold ph-caret-right"></i>
+                    </button>
+                </div>
+
+                <!-- Keyboard Hint -->
+                <div class="hidden sm:flex items-center gap-4 mt-5 text-xs text-slate-400 dark:text-slate-500 font-medium">
+                    <span><kbd class="px-1.5 py-0.5 bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">Space</kbd> พลิกการ์ด</span>
+                    <span><kbd class="px-1.5 py-0.5 bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">←</kbd> ก่อนหน้า</span>
+                    <span><kbd class="px-1.5 py-0.5 bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">→</kbd> ถัดไป</span>
+                </div>
+            </div>
+
+            <!-- Empty State (All Words) -->
+            <div id="study-empty-state" class="hidden max-w-xl mx-auto bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center shadow-sm">
+                <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                    <i class="ph-duotone ph-cards text-4xl"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">ยังไม่มีคำศัพท์ในคลัง</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">ไปที่หน้า "จัดการคลังคำศัพท์" เพื่อเพิ่มคำศัพท์ที่คุณต้องการท่องจำ</p>
+                <button onclick="switchTab('manage')" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition-colors">
+                    + ไปเพิ่มคำศัพท์ใหม่
+                </button>
+            </div>
+
+            <!-- Empty State (Hard/Forgotten Mode) -->
+            <div id="study-hard-empty-state" class="hidden max-w-xl mx-auto bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 text-center shadow-sm">
+                <div class="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-500 flex items-center justify-center mx-auto mb-4">
+                    <i class="ph-duotone ph-check-circle text-4xl"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">ไม่มีคำศัพท์ในหมวดจำไม่ได้</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">เยี่ยมมาก! คุณจำคำศัพท์ได้ครบแล้ว หรือกดปุ่ม "จำไม่ได้" ขณะทบทวนเพื่อเก็บคำไว้ฝึกซ้ำที่นี่</p>
+                <button onclick="setStudyFilter('all')" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition-colors">
+                    กลับไปทบทวนทั้งหมด
+                </button>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 2: MANAGE VOCABULARY (จัดการคลังคำศัพท์)                  -->
+        <!-- =============================================================== -->
+        <section id="section-manage" class="hidden space-y-6">
+
+            <!-- 1. Single Add Form with AI Translate -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                    <i class="ph-bold ph-plus-circle text-brand-600 dark:text-indigo-400 text-xl"></i> เพิ่มคำศัพท์ทีละคำ
+                </h2>
+                <form id="single-add-form" onsubmit="handleSingleAdd(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Word + AI Button -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Word (คำศัพท์ภาษาอังกฤษ) <span class="text-rose-500">*</span></label>
+                            <div class="flex gap-2">
+                                <input type="text" id="input-word" required placeholder="เช่น ephemeral"
+                                    class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                                <button type="button" id="btn-ai-single" onclick="aiTranslateSingle()"
+                                    class="shrink-0 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-60">
+                                    <i class="ph-bold ph-sparkle text-base"></i>
+                                    <span>ให้ AI แปลให้</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Type -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Type (ประเภทคำ)</label>
+                            <select id="input-type"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm font-medium text-slate-700 dark:text-slate-200">
+                                <option value="noun">noun (คำนาม)</option>
+                                <option value="verb">verb (คำกริยา)</option>
+                                <option value="adj">adj (คำคุณศัพท์)</option>
+                                <option value="adv">adv (คำกริยาวิเศษณ์)</option>
+                                <option value="phrase">phrase (วลี)</option>
+                                <option value="other">other (อื่นๆ)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Meaning -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Meaning (ความหมายภาษาไทย) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="input-meaning" required placeholder="เช่น ที่คงอยู่ชั่วคราว, ไม่ยั่งยืน"
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                    </div>
+
+                    <!-- Example -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Example (ประโยคตัวอย่าง)</label>
+                        <textarea id="input-example" rows="2" placeholder="เช่น Fame can be ephemeral. (ชื่อเสียงอาจเป็นสิ่งไม่ยั่งยืน)"
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"></textarea>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="submit"
+                            class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5">
+                            <i class="ph-bold ph-plus"></i> บันทึกเข้าคลังคำศัพท์
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 2. Bulk AI Add Box -->
+            <div class="bg-gradient-to-br from-indigo-50/60 to-purple-50/60 dark:from-indigo-950/40 dark:to-purple-950/40 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 shadow-sm p-5 sm:p-6 space-y-4">
+                <div class="flex items-start justify-between gap-2 flex-wrap">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="ph-fill ph-sparkle text-purple-600 dark:text-purple-400 text-xl"></i> เพิ่มทีละหลายคำด้วย AI (Bulk AI)
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">พิมพ์คำศัพท์ภาษาอังกฤษ <strong>บรรทัดละ 1 คำ</strong> แล้วกดปุ่มเพื่อให้ Gemini AI แปลและเพิ่มเข้าคลังพร้อมกันทีเดียว</p>
+                    </div>
+                </div>
+                <textarea id="bulk-ai-textarea" rows="4" placeholder="ambiguous&#10;diligent&#10;inevitable&#10;take for granted"
+                    class="w-full px-4 py-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm font-mono"></textarea>
+                <div class="flex justify-end">
+                    <button type="button" id="btn-ai-bulk" onclick="aiTranslateBulk()"
+                        class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-sm font-semibold shadow-sm transition-all flex items-center gap-2 disabled:opacity-60">
+                        <i class="ph-bold ph-magic-wand text-base"></i>
+                        <span>ให้ AI แปลและเพิ่มทั้งหมด</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Vocabulary List & Backup Tools -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <!-- Search -->
+                    <div class="relative flex-1">
+                        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                        <input type="text" id="search-input" oninput="renderVocabList()" placeholder="ค้นหาคำศัพท์, ความหมาย, หรือตัวอย่าง..."
+                            class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                    </div>
+
+                    <!-- Backup & Clear Buttons -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="exportJSON()" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                            <i class="ph-bold ph-download-simple text-sm"></i> Export JSON
+                        </button>
+                        <label class="cursor-pointer px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                            <i class="ph-bold ph-upload-simple text-sm"></i> Import JSON
+                            <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                        </label>
+                        <button onclick="requestDeleteAll()" class="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                            <i class="ph-bold ph-trash text-sm"></i> ลบทั้งหมด
+                        </button>
+                    </div>
+                </div>
+
+                <!-- List Container -->
+                <div id="vocab-list-container" class="divide-y divide-slate-100 dark:divide-slate-800">
+                    <!-- Rendered via JS -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ======================== API KEY MODAL ======================== -->
+    <div id="api-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 dark:bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="ph-fill ph-sparkle text-brand-600 dark:text-indigo-400"></i> ตั้งค่า Gemini API Key
+                </h3>
+                <button onclick="closeApiModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                นำคีย์จาก <strong>Google AI Studio</strong> (ขึ้นต้นด้วย <code class="bg-slate-100 dark:bg-slate-800 px-1 rounded">AIza...</code>) มาวางด้านล่าง คีย์จะถูกบันทึกไว้ใน <code>localStorage</code> ของเบราว์เซอร์คุณเท่านั้น ไม่ส่งไปเก็บที่อื่น
+            </p>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Gemini API Key</label>
+                <div class="relative">
+                    <input type="password" id="api-key-input" placeholder="AIzaSy..."
+                        class="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm font-mono">
+                    <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <i id="api-eye-icon" class="ph ph-eye text-lg"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center justify-between pt-2">
+                <button type="button" onclick="clearApiKey()" class="text-xs font-semibold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400">
+                    ลบคีย์ออกจากเครื่อง
+                </button>
+                <div class="flex gap-2">
+                    <button onclick="closeApiModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                        ปิด
+                    </button>
+                    <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-colors">
+                        บันทึกคีย์
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================== CONFIRM MODAL ======================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 dark:bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800">
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-900 dark:text-white mb-2">ยืนยัน</h3>
+            <p id="confirm-desc" class="text-sm text-slate-600 dark:text-slate-300 mb-6"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">ยกเลิก</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================== TOAST CONTAINER ======================== -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ======================== SCRIPT ======================== -->
+    <script>
+        const STORAGE_VOCAB_KEY = 'my_flashcard_vocab_v2';
+        const STORAGE_API_KEY = 'my_gemini_api_key_v2';
+        const STORAGE_THEME_KEY = 'my_flashcard_theme_v1';
+        const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+
+        // Default 3 starter words
+        const DEFAULT_VOCAB = [
+            {
+                id: 'starter-1',
+                word: 'ubiquitous',
+                meaning: 'ที่มีอยู่ทุกหนทุกแห่ง, แพร่หลาย',
+                type: 'adj',
+                example: 'Smartphones have become ubiquitous in modern life. (สมาร์ทโฟนกลายเป็นสิ่งที่มีอยู่ทุกหนทุกแห่งในชีวิตสมัยใหม่)',
+                isHard: false
+            },
+            {
+                id: 'starter-2',
+                word: 'resilient',
+                meaning: 'ที่ยืดหยุ่น, ปรับตัวและฟื้นตัวได้เร็ว',
+                type: 'adj',
+                example: 'She is resilient enough to bounce back from setbacks. (เธอเข้มแข็งและฟื้นตัวได้เร็วพอที่จะก้าวผ่านอุปสรรค)',
+                isHard: false
+            },
+            {
+                id: 'starter-3',
+                word: 'pragmatic',
+                meaning: 'ที่เน้นการปฏิบัติได้จริงมากกว่าทฤษฎี',
+                type: 'adj',
+                example: 'We need a pragmatic approach to solve this problem. (เราต้องการแนวทางที่ปฏิบัติได้จริงเพื่อแก้ปัญหานี้)',
+                isHard: false
+            }
+        ];
+
+        let vocabList = [];
+        let studyDeck = [];
+        let studyFilter = 'all'; // 'all' | 'hard'
+        let currentIndex = 0;
+        let isFlipped = false;
+        let confirmCallback = null;
+
+        // --- INIT ---
+        window.onload = function() {
+            updateThemeIcon();
+            loadVocab();
+            updateApiStatusIndicator();
+            syncStudyDeck();
+            renderVocabList();
+            setupKeyboard();
+        };
+
+        // --- DARK MODE ---
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem(STORAGE_THEME_KEY, isDark ? 'dark' : 'light');
+            updateThemeIcon();
+        }
+
+        function updateThemeIcon() {
+            const icon = document.getElementById('theme-icon');
+            const isDark = document.documentElement.classList.contains('dark');
+            icon.className = isDark ? 'ph-bold ph-sun text-lg' : 'ph-bold ph-moon text-lg';
+        }
+
+        function loadVocab() {
+            try {
+                const raw = localStorage.getItem(STORAGE_VOCAB_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    vocabList = parsed.map(w => ({ ...w, isHard: Boolean(w.isHard) }));
+                } else {
+                    vocabList = [...DEFAULT_VOCAB];
+                    saveVocab();
+                }
+            } catch (e) {
+                vocabList = [...DEFAULT_VOCAB];
+            }
+            updateTotalCount();
+        }
+
+        function saveVocab() {
+            localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(vocabList));
+            updateTotalCount();
+        }
+
+        function updateTotalCount() {
+            const total = vocabList.length;
+            const hardCount = vocabList.filter(w => w.isHard).length;
+            document.getElementById('header-total-count').textContent = total;
+            document.getElementById('count-all-badge').textContent = total;
+            document.getElementById('count-hard-badge').textContent = hardCount;
+        }
+
+        // --- TABS ---
+        function switchTab(tab) {
+            const studySec = document.getElementById('section-study');
+            const manageSec = document.getElementById('section-manage');
+            const studyBtn = document.getElementById('tab-study-btn');
+            const manageBtn = document.getElementById('tab-manage-btn');
+
+            const activeCls = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-brand-600 dark:text-indigo-400 shadow-sm';
+            const inactiveCls = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+
+            if (tab === 'study') {
+                studySec.classList.remove('hidden');
+                manageSec.classList.add('hidden');
+                studyBtn.className = activeCls;
+                manageBtn.className = inactiveCls;
+                syncStudyDeck();
+            } else {
+                studySec.classList.add('hidden');
+                manageSec.classList.remove('hidden');
+                manageBtn.className = activeCls;
+                studyBtn.className = inactiveCls;
+                renderVocabList();
+            }
+        }
+
+        // --- STUDY FILTER (ALL / HARD) ---
+        function setStudyFilter(filter) {
+            studyFilter = filter;
+            currentIndex = 0;
+
+            const allBtn = document.getElementById('filter-all-btn');
+            const hardBtn = document.getElementById('filter-hard-btn');
+            const activeCls = 'flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm';
+            const inactiveCls = 'flex-1 flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+
+            allBtn.className = filter === 'all' ? activeCls : inactiveCls;
+            hardBtn.className = filter === 'hard' ? activeCls : inactiveCls;
+
+            // Show only "จำไม่ได้" in All mode, show both buttons in Hard mode
+            const actionContainer = document.getElementById('action-buttons-container');
+            const rememberBtn = document.getElementById('btn-mark-remembered');
+            if (filter === 'hard') {
+                actionContainer.classList.remove('grid-cols-1');
+                actionContainer.classList.add('grid-cols-2');
+                rememberBtn.classList.remove('hidden');
+            } else {
+                actionContainer.classList.remove('grid-cols-2');
+                actionContainer.classList.add('grid-cols-1');
+                rememberBtn.classList.add('hidden');
+            }
+
+            syncStudyDeck();
+        }
+
+        // --- MARK REMEMBERED / NOT REMEMBERED ---
+        function markCurrentCard(isHard) {
+            if (studyDeck.length === 0) return;
+            const currentItem = studyDeck[currentIndex];
+            const target = vocabList.find(w => w.id === currentItem.id);
+            if (!target) return;
+
+            target.isHard = isHard;
+            saveVocab();
+
+            if (isHard) {
+                showToast(`เพิ่ม "${target.word}" ไปในหมวดจำไม่ได้แล้ว`, 'info');
+                nextCard();
+            } else {
+                showToast(`จำคำว่า "${target.word}" ได้แล้ว!`, 'success');
+                if (studyFilter === 'hard') {
+                    // Remove immediately from hard deck
+                    studyDeck = vocabList.filter(w => w.isHard);
+                    if (currentIndex >= studyDeck.length) currentIndex = 0;
+                    renderCard();
+                } else {
+                    nextCard();
+                }
+            }
+        }
+
+        // --- API KEY MODAL ---
+        function getApiKey() {
+            return (localStorage.getItem(STORAGE_API_KEY) || '').trim();
+        }
+
+        function updateApiStatusIndicator() {
+            const dot = document.getElementById('api-status-dot');
+            if (getApiKey()) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+            }
+        }
+
+        function openApiModal() {
+            document.getElementById('api-key-input').value = getApiKey();
+            const modal = document.getElementById('api-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeApiModal() {
+            const modal = document.getElementById('api-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveApiKey() {
+            const key = document.getElementById('api-key-input').value.trim();
+            if (!key) {
+                showToast('กรุณากรอก API Key ก่อนบันทึก', 'error');
+                return;
+            }
+            localStorage.setItem(STORAGE_API_KEY, key);
+            updateApiStatusIndicator();
+            closeApiModal();
+            showToast('บันทึก Gemini API Key ลงเครื่องเรียบร้อยแล้ว', 'success');
+        }
+
+        function clearApiKey() {
+            localStorage.removeItem(STORAGE_API_KEY);
+            document.getElementById('api-key-input').value = '';
+            updateApiStatusIndicator();
+            showToast('ลบ API Key ออกจากเครื่องแล้ว');
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('api-key-input');
+            const icon = document.getElementById('api-eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'ph ph-eye-slash text-lg';
+            } else {
+                input.type = 'password';
+                icon.className = 'ph ph-eye text-lg';
+            }
+        }
+
+        // --- GEMINI API HELPER ---
+        async function callGeminiAPI(prompt) {
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                openApiModal();
+                throw new Error('กรุณาตั้งค่า Gemini API Key ก่อนใช้งาน');
+            }
+
+            const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseMimeType: 'application/json',
+                        temperature: 0.3
+                    }
+                })
+            });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData?.error?.message || `API Error (${res.status})`);
+            }
+
+            const data = await res.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (!text) throw new Error('AI ไม่ได้ส่งข้อมูลกลับมา');
+
+            // Parse JSON safely (strip markdown fences if any)
+            const cleaned = text.replace(/```json|```/g, '').trim();
+            return JSON.parse(cleaned);
+        }
+
+        // --- SINGLE AI TRANSLATE ---
+        async function aiTranslateSingle() {
+            const word = document.getElementById('input-word').value.trim();
+            if (!word) {
+                showToast('กรุณาพิมพ์คำศัพท์ภาษาอังกฤษก่อนครับ', 'error');
+                document.getElementById('input-word').focus();
+                return;
+            }
+
+            const btn = document.getElementById('btn-ai-single');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin text-base"></i> <span>กำลังแปล...</span>';
+
+            try {
+                const prompt = `แปลคำศัพท์ภาษาอังกฤษคำว่า "${word}" สำหรับทำ Flashcard คนไทย ตอบกลับเป็น JSON object เท่านั้นที่มีคีย์:
+- "meaning": ความหมายภาษาไทยที่กระชับเข้าใจง่าย
+- "type": เลือกเพียงหนึ่งค่าจาก ["noun", "verb", "adj", "adv", "phrase", "other"]
+- "example": ประโยคตัวอย่างภาษาอังกฤษสั้นๆ พร้อมคำแปลภาษาไทยในวงเล็บ`;
+
+                const result = await callGeminiAPI(prompt);
+                document.getElementById('input-meaning').value = result.meaning || '';
+                const allowedTypes = ['noun', 'verb', 'adj', 'adv', 'phrase', 'other'];
+                document.getElementById('input-type').value = allowedTypes.includes(result.type) ? result.type : 'other';
+                document.getElementById('input-example').value = result.example || '';
+                showToast(`AI แปลคำว่า "${word}" เสร็จแล้ว!`, 'success');
+            } catch (err) {
+                showToast(err.message || 'เกิดข้อผิดพลาดในการเรียก AI', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        // --- BULK AI TRANSLATE ---
+        async function aiTranslateBulk() {
+            const raw = document.getElementById('bulk-ai-textarea').value.trim();
+            const words = raw.split('\n').map(w => w.trim()).filter(Boolean);
+            if (words.length === 0) {
+                showToast('กรุณาพิมพ์คำศัพท์อย่างน้อย 1 คำ (บรรทัดละ 1 คำ)', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btn-ai-bulk');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-base"></i> <span>กำลังแปล ${words.length} คำ...</span>`;
+
+            try {
+                const prompt = `แปลคำศัพท์ภาษาอังกฤษต่อไปนี้สำหรับทำ Flashcard คนไทย: ${JSON.stringify(words)}
+ตอบกลับเป็น JSON array เท่านั้น โดยแต่ละ element มีคีย์:
+- "word": คำศัพท์ภาษาอังกฤษ
+- "meaning": ความหมายภาษาไทยที่กระชับเข้าใจง่าย
+- "type": เลือกเพียงหนึ่งค่าจาก ["noun", "verb", "adj", "adv", "phrase", "other"]
+- "example": ประโยคตัวอย่างภาษาอังกฤษสั้นๆ พร้อมคำแปลภาษาไทยในวงเล็บ`;
+
+                const results = await callGeminiAPI(prompt);
+                if (!Array.isArray(results)) throw new Error('รูปแบบข้อมูลจาก AI ไม่ถูกต้อง');
+
+                const allowedTypes = ['noun', 'verb', 'adj', 'adv', 'phrase', 'other'];
+                let added = 0;
+                results.forEach(item => {
+                    if (item.word && item.meaning) {
+                        vocabList.unshift({
+                            id: 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                            word: String(item.word).trim(),
+                            meaning: String(item.meaning).trim(),
+                            type: allowedTypes.includes(item.type) ? item.type : 'other',
+                            example: String(item.example || '').trim(),
+                            isHard: false
+                        });
+                        added++;
+                    }
+                });
+
+                document.getElementById('bulk-ai-textarea').value = '';
+                saveVocab();
+                renderVocabList();
+                showToast(`AI แปลและเพิ่มคำศัพท์สำเร็จ ${added} คำ!`, 'success');
+            } catch (err) {
+                showToast(err.message || 'เกิดข้อผิดพลาดในการแปลหลายคำ', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        // --- STUDY MODE LOGIC ---
+        function syncStudyDeck() {
+            if (studyFilter === 'hard') {
+                studyDeck = vocabList.filter(w => w.isHard);
+            } else {
+                studyDeck = [...vocabList];
+            }
+            if (currentIndex >= studyDeck.length) currentIndex = 0;
+            renderCard();
+        }
+
+        function renderCard() {
+            const stage = document.getElementById('study-stage');
+            const empty = document.getElementById('study-empty-state');
+            const hardEmpty = document.getElementById('study-hard-empty-state');
+            const inner = document.getElementById('flashcard-inner');
+
+            if (vocabList.length === 0) {
+                stage.classList.add('hidden');
+                hardEmpty.classList.add('hidden');
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            if (studyFilter === 'hard' && studyDeck.length === 0) {
+                stage.classList.add('hidden');
+                empty.classList.add('hidden');
+                hardEmpty.classList.remove('hidden');
+                return;
+            }
+
+            stage.classList.remove('hidden');
+            empty.classList.add('hidden');
+            hardEmpty.classList.add('hidden');
+
+            isFlipped = false;
+            inner.classList.remove('rotate-y-180');
+
+            const item = studyDeck[currentIndex];
+            document.getElementById('card-counter').textContent = `${currentIndex + 1} / ${studyDeck.length}`;
+            document.getElementById('card-top-type').textContent = item.type || 'other';
+            document.getElementById('card-front-type').textContent = item.type || 'other';
+            document.getElementById('card-word').textContent = item.word;
+            document.getElementById('card-meaning').textContent = item.meaning;
+
+            const hardIndicator = document.getElementById('card-hard-indicator');
+            if (item.isHard) {
+                hardIndicator.classList.remove('hidden');
+                hardIndicator.classList.add('flex');
+            } else {
+                hardIndicator.classList.add('hidden');
+                hardIndicator.classList.remove('flex');
+            }
+
+            const exBox = document.getElementById('card-example-box');
+            if (item.example && item.example.trim()) {
+                exBox.classList.remove('hidden');
+                document.getElementById('card-example').textContent = item.example;
+            } else {
+                exBox.classList.add('hidden');
+            }
+        }
+
+        function flipCard() {
+            if (studyDeck.length === 0) return;
+            isFlipped = !isFlipped;
+            document.getElementById('flashcard-inner').classList.toggle('rotate-y-180', isFlipped);
+        }
+
+        function nextCard() {
+            if (studyDeck.length === 0) return;
+            currentIndex = (currentIndex + 1) % studyDeck.length;
+            renderCard();
+        }
+
+        function prevCard() {
+            if (studyDeck.length === 0) return;
+            currentIndex = (currentIndex - 1 + studyDeck.length) % studyDeck.length;
+            renderCard();
+        }
+
+        function shuffleDeck() {
+            if (studyDeck.length <= 1) return;
+            for (let i = studyDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [studyDeck[i], studyDeck[j]] = [studyDeck[j], studyDeck[i]];
+            }
+            currentIndex = 0;
+            renderCard();
+            showToast('สุ่มลำดับการ์ดเรียบร้อยแล้ว');
+        }
+
+        function speakCurrentWord(e) {
+            if (e) e.stopPropagation();
+            if (studyDeck.length === 0) return;
+            speakText(studyDeck[currentIndex].word);
+        }
+
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) {
+                showToast('เบราว์เซอร์นี้ไม่รองรับการออกเสียง', 'error');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'en-US';
+            u.rate = 0.9;
+            window.speechSynthesis.speak(u);
+        }
+
+        function setupKeyboard() {
+            document.addEventListener('keydown', (e) => {
+                if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+                if (document.getElementById('section-study').classList.contains('hidden')) return;
+                if (!document.getElementById('api-modal').classList.contains('hidden')) return;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    flipCard();
+                } else if (e.code === 'ArrowRight') {
+                    e.preventDefault();
+                    nextCard();
+                } else if (e.code === 'ArrowLeft') {
+                    e.preventDefault();
+                    prevCard();
+                }
+            });
+        }
+
+        // --- MANAGE CRUD ---
+        function handleSingleAdd(e) {
+            e.preventDefault();
+            const word = document.getElementById('input-word').value.trim();
+            const meaning = document.getElementById('input-meaning').value.trim();
+            const type = document.getElementById('input-type').value;
+            const example = document.getElementById('input-example').value.trim();
+            if (!word || !meaning) return;
+
+            vocabList.unshift({
+                id: 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                word, meaning, type, example, isHard: false
+            });
+            e.target.reset();
+            saveVocab();
+            renderVocabList();
+            showToast(`เพิ่มคำว่า "${word}" เรียบร้อยแล้ว`, 'success');
+        }
+
+        function toggleWordHardFromList(id) {
+            const target = vocabList.find(w => w.id === id);
+            if (!target) return;
+            target.isHard = !target.isHard;
+            saveVocab();
+            renderVocabList();
+            showToast(target.isHard ? `เพิ่ม "${target.word}" ในหมวดจำไม่ได้` : `นำ "${target.word}" ออกจากหมวดจำไม่ได้แล้ว`);
+        }
+
+        function requestDeleteWord(id, word) {
+            openConfirmModal('ลบคำศัพท์', `ต้องการลบคำว่า "${word}" ออกจากคลังใช่หรือไม่?`, () => {
+                vocabList = vocabList.filter(w => w.id !== id);
+                saveVocab();
+                renderVocabList();
+                showToast(`ลบคำว่า "${word}" แล้ว`);
+            });
+        }
+
+        function requestDeleteAll() {
+            if (vocabList.length === 0) return;
+            openConfirmModal('ลบคำศัพท์ทั้งหมด', `คุณแน่ใจหรือไม่ที่จะลบคำศัพท์ทั้งหมด ${vocabList.length} คำ?`, () => {
+                vocabList = [];
+                saveVocab();
+                renderVocabList();
+                showToast('ลบคำศัพท์ทั้งหมดเรียบร้อยแล้ว');
+            });
+        }
+
+        function renderVocabList() {
+            const q = document.getElementById('search-input').value.toLowerCase().trim();
+            const filtered = vocabList.filter(w =>
+                !q ||
+                w.word.toLowerCase().includes(q) ||
+                w.meaning.toLowerCase().includes(q) ||
+                (w.example && w.example.toLowerCase().includes(q))
+            );
+
+            const container = document.getElementById('vocab-list-container');
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="py-10 text-center text-slate-400 dark:text-slate-500 text-sm">ไม่พบคำศัพท์</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(w => `
+                <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-bold text-slate-900 dark:text-white text-base">${escapeHtml(w.word)}</span>
+                            <button onclick="speakText('${escapeAttr(w.word)}')" title="ออกเสียง" class="text-slate-400 hover:text-brand-600 dark:hover:text-indigo-400 transition-colors">
+                                <i class="ph-bold ph-speaker-high text-base"></i>
+                            </button>
+                            <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(w.type || 'other')}</span>
+                            ${w.isHard ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">จำไม่ได้</span>` : ''}
+                        </div>
+                        <p class="text-sm text-slate-700 dark:text-slate-200">${escapeHtml(w.meaning)}</p>
+                        ${w.example ? `<p class="text-xs text-slate-400 dark:text-slate-400 italic">${escapeHtml(w.example)}</p>` : ''}
+                    </div>
+                    <div class="self-end sm:self-center flex items-center gap-1">
+                        <button onclick="toggleWordHardFromList('${w.id}')" title="${w.isHard ? 'นำออกจากหมวดจำไม่ได้' : 'เพิ่มในหมวดจำไม่ได้'}"
+                            class="p-2 rounded-lg transition-colors ${w.isHard ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50' : 'text-slate-300 dark:text-slate-600 hover:text-amber-500 hover:bg-slate-50 dark:hover:bg-slate-800'}">
+                            <i class="ph-fill ph-warning-circle text-lg"></i>
+                        </button>
+                        <button onclick="requestDeleteWord('${w.id}', '${escapeAttr(w.word)}')" title="ลบคำนี้"
+                            class="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
+                            <i class="ph-bold ph-trash text-lg"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- EXPORT / IMPORT JSON ---
+        function exportJSON() {
+            if (vocabList.length === 0) {
+                showToast('ไม่มีคำศัพท์สำหรับส่งออก', 'error');
+                return;
+            }
+            const blob = new Blob([JSON.stringify(vocabList, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `my_flashcards_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ส่งออกไฟล์ JSON เรียบร้อยแล้ว', 'success');
+        }
+
+        function importJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if (!Array.isArray(data)) throw new Error('Invalid JSON');
+                    const valid = data.filter(w => w.word && w.meaning).map(w => ({
+                        id: w.id || ('w-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+                        word: String(w.word),
+                        meaning: String(w.meaning),
+                        type: String(w.type || 'other'),
+                        example: String(w.example || ''),
+                        isHard: Boolean(w.isHard)
+                    }));
+                    vocabList = [...valid, ...vocabList];
+                    saveVocab();
+                    renderVocabList();
+                    showToast(`นำเข้าคำศัพท์สำเร็จ ${valid.length} คำ`, 'success');
+                } catch {
+                    showToast('ไฟล์ JSON ไม่ถูกต้อง', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        // --- MODAL & TOAST ---
+        function openConfirmModal(title, desc, onOk) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            confirmCallback = onOk;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('confirm-ok-btn').onclick = () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            };
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 dark:bg-slate-700 text-white'
+            };
+            const icons = {
+                success: 'ph-check-circle',
+                error: 'ph-warning-circle',
+                info: 'ph-info'
+            };
+            el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 toast-anim pointer-events-auto`;
+            el.innerHTML = `<i class="ph-fill ${icons[type] || icons.info} text-lg"></i><span>${escapeHtml(msg)}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s';
+                setTimeout(() => el.remove(), 250);
+            }, 3000);
+        }
+
+        function escapeHtml(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function escapeAttr(s) {
+            return String(s).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
