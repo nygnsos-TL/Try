@@ -214,8 +214,14 @@
                         <div>
                             <label class="block text-sm font-semibold mb-1.5">Type</label>
                             <select id="input-type" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
-                                <option value="noun">noun</option><option value="verb">verb</option><option value="adj">adj</option>
-                                <option value="adv">adv</option><option value="phrase">phrase</option><option value="other">other</option>
+                                <option value="noun">noun</option>
+                                <option value="verb">verb</option>
+                                <option value="adj">adj</option>
+                                <option value="adv">adv</option>
+                                <option value="prep">prep</option>
+                                <option value="conj">conj</option>
+                                <option value="phrase">phrase</option>
+                                <option value="other">other</option>
                             </select>
                         </div>
                     </div>
@@ -389,6 +395,13 @@
         const STORAGE_API_KEY = 'my_gemini_api_key_v2';
         const STORAGE_THEME_KEY = 'my_flashcard_theme_v1';
         const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+        const ALLOWED_TYPES = ['noun', 'verb', 'adj', 'adv', 'prep', 'conj', 'phrase', 'other'];
+
+        const SINGLE_CONJ_WORDS = new Set([
+            'and', 'but', 'or', 'nor', 'for', 'yet', 'so',
+            'although', 'though', 'because', 'since', 'unless', 'while', 'whereas',
+            'whether', 'until'
+        ]);
 
         const DEFAULT_VOCAB = [
             { id: 'starter-1', word: 'ubiquitous', meaning: 'ที่มีอยู่ทุกหนทุกแห่ง, แพร่หลาย', type: 'adj', example: 'Smartphones have become ubiquitous in modern life.', isHard: false },
@@ -396,11 +409,39 @@
             { id: 'starter-3', word: 'pragmatic', meaning: 'ที่เน้นการปฏิบัติได้จริงมากกว่าทฤษฎี', type: 'adj', example: 'We need a pragmatic approach to solve this problem.', isHard: false }
         ];
 
+        function normalizePos(rawType, word = '') {
+            const cleanWord = String(word || '').trim().toLowerCase();
+            const t = String(rawType || '').trim().toLowerCase().replace(/\.+$/, '');
+
+            if (['conj', 'conjunction', 'coordinating conjunction', 'subordinating conjunction', 'correlative conjunction', 'linking word', 'connector'].includes(t)) {
+                return 'conj';
+            }
+            if (['prep', 'preposition'].includes(t)) return 'prep';
+            if (['noun', 'n'].includes(t)) return 'noun';
+            if (['verb', 'v'].includes(t)) return 'verb';
+            if (['adj', 'adjective', 'a'].includes(t)) return 'adj';
+            if (['adv', 'adverb'].includes(t)) return 'adv';
+            if (['phrase', 'idiom', 'expression', 'phrasal verb'].includes(t)) {
+                return SINGLE_CONJ_WORDS.has(cleanWord) ? 'conj' : 'phrase';
+            }
+            if (t === 'other') {
+                return SINGLE_CONJ_WORDS.has(cleanWord) ? 'conj' : 'other';
+            }
+            if (ALLOWED_TYPES.includes(t)) {
+                return t;
+            }
+            return SINGLE_CONJ_WORDS.has(cleanWord) ? 'conj' : 'other';
+        }
+
         let vocabList = [], studyDeck = [], studyFilter = 'all', currentIndex = 0, isFlipped = false, confirmCallback = null;
 
         window.getCurrentVocab = () => vocabList;
         window.applyRemoteVocab = function(remoteList) {
-            vocabList = remoteList.map(w => ({ ...w, isHard: Boolean(w.isHard) }));
+            vocabList = remoteList.map(w => ({
+                ...w,
+                type: normalizePos(w.type || w.pos, w.word),
+                isHard: Boolean(w.isHard)
+            }));
             localStorage.setItem(STORAGE_VOCAB_KEY, JSON.stringify(vocabList));
             updateTotalCount();
             syncStudyDeck();
@@ -428,7 +469,11 @@
         function loadVocab() {
             try {
                 const raw = localStorage.getItem(STORAGE_VOCAB_KEY);
-                vocabList = raw ? JSON.parse(raw).map(w => ({ ...w, isHard: Boolean(w.isHard) })) : [...DEFAULT_VOCAB];
+                vocabList = raw ? JSON.parse(raw).map(w => ({
+                    ...w,
+                    type: normalizePos(w.type || w.pos, w.word),
+                    isHard: Boolean(w.isHard)
+                })) : [...DEFAULT_VOCAB];
             } catch { vocabList = [...DEFAULT_VOCAB]; }
             updateTotalCount();
         }
@@ -505,9 +550,13 @@
             if (!word) return showToast('กรุณาพิมพ์คำศัพท์ก่อน', 'error');
             const btn = document.getElementById('btn-ai-single'); btn.disabled = true;
             try {
-                const r = await callGeminiAPI(`แปลคำว่า "${word}" เป็น JSON {"meaning":"","type":"noun|verb|adj|adv|phrase|other","example":""} สำหรับคนไทย`);
+                const r = await callGeminiAPI(
+                    `แปลคำว่า "${word}" เป็น JSON {"meaning":"","type":"noun|verb|adj|adv|prep|conj|phrase|other","example":""} สำหรับคนไทย ` +
+                    `โดยเลือก type ให้ตรงตามชนิดคำจริง: คำสันธาน/คำเชื่อม (เช่น and, but, although, because, even though, whereas) ให้ใช้ conj เท่านั้น ห้ามใช้ phrase, คำบุพบทใช้ prep, และใช้ phrase เฉพาะสำนวนหรือวลี`
+                );
+                const normalizedType = normalizePos(r.type || r.pos, word);
                 document.getElementById('input-meaning').value = r.meaning || '';
-                if (['noun','verb','adj','adv','phrase','other'].includes(r.type)) document.getElementById('input-type').value = r.type;
+                document.getElementById('input-type').value = normalizedType;
                 document.getElementById('input-example').value = r.example || '';
                 showToast(`แปล "${word}" เสร็จแล้ว`, 'success');
             } catch (e) { showToast(e.message, 'error'); } finally { btn.disabled = false; }
@@ -518,12 +567,27 @@
             if (!words.length) return showToast('กรุณาพิมพ์คำศัพท์อย่างน้อย 1 คำ', 'error');
             const btn = document.getElementById('btn-ai-bulk'); btn.disabled = true;
             try {
-                const list = await callGeminiAPI(`แปลคำศัพท์ ${JSON.stringify(words)} เป็น JSON array ของ {"word":"","meaning":"","type":"noun|verb|adj|adv|phrase|other","example":""}`);
+                const rawList = await callGeminiAPI(
+                    `แปลคำศัพท์ ${JSON.stringify(words)} เป็น JSON array ของ {"word":"","meaning":"","type":"noun|verb|adj|adv|prep|conj|phrase|other","example":""} สำหรับคนไทย ` +
+                    `โดยเลือก type ให้ตรงตามชนิดคำจริง: คำสันธาน/คำเชื่อม (เช่น and, but, although, because, even though, whereas) ให้ใช้ conj เท่านั้น ห้ามใช้ phrase, คำบุพบทใช้ prep, และใช้ phrase เฉพาะสำนวนหรือวลี`
+                );
+                const list = Array.isArray(rawList) ? rawList : (Array.isArray(rawList?.words) ? rawList.words : []);
+                let addedCount = 0;
                 list.forEach(item => {
-                    if (item.word && item.meaning) vocabList.unshift({ id: 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2,6), word: item.word, meaning: item.meaning, type: item.type || 'other', example: item.example || '', isHard: false });
+                    if (item.word && item.meaning) {
+                        vocabList.unshift({
+                            id: 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2,6),
+                            word: item.word,
+                            meaning: item.meaning,
+                            type: normalizePos(item.type || item.pos, item.word),
+                            example: item.example || '',
+                            isHard: false
+                        });
+                        addedCount++;
+                    }
                 });
                 document.getElementById('bulk-ai-textarea').value = '';
-                saveVocab(); renderVocabList(); showToast(`เพิ่มสำเร็จ ${list.length} คำ`, 'success');
+                saveVocab(); renderVocabList(); showToast(`เพิ่มสำเร็จ ${addedCount} คำ`, 'success');
             } catch (e) { showToast(e.message, 'error'); } finally { btn.disabled = false; }
         }
 
@@ -537,7 +601,7 @@
             isFlipped = false; document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
             const item = studyDeck[currentIndex];
             document.getElementById('card-counter').textContent = `${currentIndex + 1} / ${studyDeck.length}`;
-            document.getElementById('card-top-type').textContent = document.getElementById('card-front-type').textContent = item.type || 'other';
+            document.getElementById('card-top-type').textContent = document.getElementById('card-front-type').textContent = normalizePos(item.type, item.word);
             document.getElementById('card-word').textContent = item.word;
             document.getElementById('card-meaning').textContent = item.meaning;
             document.getElementById('card-hard-indicator').classList.toggle('hidden', !item.isHard);
@@ -565,7 +629,8 @@
             e.preventDefault();
             const word = document.getElementById('input-word').value.trim(), meaning = document.getElementById('input-meaning').value.trim();
             if (!word || !meaning) return;
-            vocabList.unshift({ id: 'w-' + Date.now(), word, meaning, type: document.getElementById('input-type').value, example: document.getElementById('input-example').value.trim(), isHard: false });
+            const type = normalizePos(document.getElementById('input-type').value, word);
+            vocabList.unshift({ id: 'w-' + Date.now(), word, meaning, type, example: document.getElementById('input-example').value.trim(), isHard: false });
             e.target.reset(); saveVocab(); renderVocabList(); showToast(`เพิ่ม "${word}" แล้ว`, 'success');
         }
         function toggleWordHardFromList(id) { const t = vocabList.find(w => w.id === id); if (t) { t.isHard = !t.isHard; saveVocab(); renderVocabList(); } }
@@ -581,7 +646,7 @@
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold">${escapeHtml(w.word)}</span>
                             <button onclick="speakText('${escapeAttr(w.word)}')" class="text-slate-400 hover:text-brand-600"><i class="ph-bold ph-speaker-high"></i></button>
-                            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">${escapeHtml(w.type || 'other')}</span>
+                            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">${escapeHtml(normalizePos(w.type, w.word))}</span>
                             ${w.isHard ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">จำไม่ได้</span>' : ''}
                         </div>
                         <p class="text-sm text-slate-600 dark:text-slate-300">${escapeHtml(w.meaning)}</p>
@@ -608,7 +673,17 @@
                 try {
                     const data = JSON.parse(ev.target.result);
                     if (!Array.isArray(data)) throw 0;
-                    vocabList = [...data.filter(w => w.word && w.meaning).map(w => ({ id: w.id || ('w-' + Date.now() + Math.random()), word: String(w.word), meaning: String(w.meaning), type: String(w.type || 'other'), example: String(w.example || ''), isHard: Boolean(w.isHard) })), ...vocabList];
+                    vocabList = [
+                        ...data.filter(w => w.word && w.meaning).map(w => ({
+                            id: w.id || ('w-' + Date.now() + Math.random()),
+                            word: String(w.word),
+                            meaning: String(w.meaning),
+                            type: normalizePos(w.type || w.pos, w.word),
+                            example: String(w.example || ''),
+                            isHard: Boolean(w.isHard)
+                        })),
+                        ...vocabList
+                    ];
                     saveVocab(); renderVocabList(); showToast('นำเข้าสำเร็จ', 'success');
                 } catch { showToast('ไฟล์ JSON ไม่ถูกต้อง', 'error'); }
             };
